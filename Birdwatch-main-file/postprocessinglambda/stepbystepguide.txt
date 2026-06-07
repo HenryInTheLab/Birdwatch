@@ -1,0 +1,5 @@
+1) Add trigger connecting to birdanalyzeraudio
+2) paste lambda function
+3) create DynamoDB table call birdnet-media
+4) Set tag_species as partition key
+5) set file_id as sort key

@@ -1,0 +1,191 @@
+// src/components/upload/TestUploader.js - Simplified test
+import React, { useState } from 'react';
+
+const TestUploader = () => {
+  const [file, setFile] = useState(null);
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const testApiCall = async () => {
+    if (!file) {
+      alert('Please select a file first');
+      return;
+    }
+
+    setLoading(true);
+    setResult(null);
+
+    try {
+      console.log('Testing API call...');
+      console.log('File:', file.name, file.type);
+
+      // Simplified headers - NO Authorization for now
+      const response = await fetch('https://fu6b19bd54.execute-api.us-east-1.amazonaws.com/birdnet-application/birdnet-generate-upload-presigned-url', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          key: file.name,
+          type: file.type,
+          expires_in: 3600
+        })
+      });
+
+      console.log('Response status:', response.status);
+      console.log('Response headers:', [...response.headers.entries()]);
+
+      if (response.ok) {
+        const data = await response.json();
+        console.log('Success response:', data);
+        setResult({
+          success: true,
+          data: data
+        });
+      } else {
+        const errorText = await response.text();
+        console.error('Error response:', errorText);
+        setResult({
+          success: false,
+          error: `HTTP ${response.status}: ${errorText}`
+        });
+      }
+
+    } catch (error) {
+      console.error('Fetch error:', error);
+      setResult({
+        success: false,
+        error: `Network error: ${error.message}`
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Test with curl command
+  const generateCurlCommand = () => {
+    if (!file) return '';
+    
+    return `curl -X POST https://fu6b19bd54.execute-api.us-east-1.amazonaws.com/birdnet-application/birdnet-generate-upload-presigned-url \\
+  -H "Content-Type: application/json" \\
+  -d '{"key": "${file.name}", "type": "${file.type}", "expires_in": 3600}'`;
+  };
+
+  return (
+    <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
+      <h2>🧪 API CORS Test Tool</h2>
+      <p style={{ backgroundColor: '#f0f8ff', padding: '10px', borderRadius: '4px' }}>
+        This tests the API call without authentication to isolate CORS issues.
+      </p>
+      
+      <div style={{ marginBottom: '20px' }}>
+        <input
+          type="file"
+          accept=".jpg,.jpeg,.png,.bmp,.webp,.mp4,.avi,.mov,.mp3,.wav"
+          onChange={(e) => setFile(e.target.files[0])}
+          style={{ marginBottom: '10px', display: 'block' }}
+        />
+        
+        {file && (
+          <div style={{ fontSize: '14px', color: '#666', marginBottom: '10px' }}>
+            Selected: {file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)
+          </div>
+        )}
+        
+        <button 
+          onClick={testApiCall}
+          disabled={!file || loading}
+          style={{
+            backgroundColor: loading ? '#ccc' : '#007bff',
+            color: 'white',
+            padding: '10px 20px',
+            border: 'none',
+            borderRadius: '4px',
+            cursor: loading ? 'not-allowed' : 'pointer',
+            marginRight: '10px'
+          }}
+        >
+          {loading ? 'Testing...' : '🚀 Test API Call'}
+        </button>
+      </div>
+
+      {file && (
+        <div style={{ 
+          backgroundColor: '#f8f9fa', 
+          padding: '15px', 
+          borderRadius: '4px', 
+          marginBottom: '20px',
+          border: '1px solid #dee2e6'
+        }}>
+          <h4>🔧 Equivalent curl command:</h4>
+          <pre style={{ 
+            backgroundColor: '#e9ecef', 
+            padding: '10px', 
+            borderRadius: '4px',
+            fontSize: '12px',
+            overflow: 'auto'
+          }}>
+            {generateCurlCommand()}
+          </pre>
+          <small style={{ color: '#666' }}>
+            You can run this in terminal to test if the API works outside the browser
+          </small>
+        </div>
+      )}
+
+      {result && (
+        <div style={{
+          padding: '15px',
+          borderRadius: '4px',
+          backgroundColor: result.success ? '#d4edda' : '#f8d7da',
+          border: `1px solid ${result.success ? '#c3e6cb' : '#f5c6cb'}`,
+          color: result.success ? '#155724' : '#721c24'
+        }}>
+          <h4>{result.success ? '✅ Success!' : '❌ Error'}</h4>
+          
+          {result.success ? (
+            <div>
+              <p><strong>Presigned URL received!</strong></p>
+              <p><strong>Bucket:</strong> {result.data.bucket}</p>
+              <p><strong>Status Code:</strong> {result.data.statusCode}</p>
+              <p><strong>URL:</strong> {result.data.url?.substring(0, 100)}...</p>
+              <details style={{ marginTop: '10px' }}>
+                <summary>Full Response</summary>
+                <pre style={{ fontSize: '12px', overflow: 'auto' }}>
+                  {JSON.stringify(result.data, null, 2)}
+                </pre>
+              </details>
+            </div>
+          ) : (
+            <div>
+              <p><strong>Error:</strong> {result.error}</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div style={{ marginTop: '30px', fontSize: '14px', color: '#666' }}>
+        <h4>🎯 What to check:</h4>
+        <ol>
+          <li><strong>If you get CORS error:</strong> API Gateway CORS not configured</li>
+          <li><strong>If curl works but browser doesn't:</strong> Definitely CORS</li>
+          <li><strong>If you get 403/401:</strong> Lambda needs to handle OPTIONS request</li>
+          <li><strong>If you get 500:</strong> Check CloudWatch logs for Lambda</li>
+        </ol>
+        
+        <h4>🔧 AWS API Gateway CORS Setup:</h4>
+        <ol>
+          <li>Go to AWS API Gateway Console</li>
+          <li>Select your API: <code>birdnet-application</code></li>
+          <li>Click on <code>/birdnet-generate-upload-presigned-url</code></li>
+          <li>Actions → Enable CORS</li>
+          <li>Set Access-Control-Allow-Origin to <code>*</code></li>
+          <li>Set Access-Control-Allow-Headers to <code>Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token</code></li>
+          <li>Actions → Deploy API → Select stage</li>
+        </ol>
+      </div>
+    </div>
+  );
+};
+
+export default TestUploader;
